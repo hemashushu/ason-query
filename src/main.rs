@@ -27,11 +27,10 @@ use clap::Parser;
 ///
 /// - The ASON Query Examples:
 ///   https://github.com/hemashushu/ason-query/examples
-///
 #[derive(Parser, Debug)]
 #[command(name = "aq")]
 #[command(version, about)]
-// #[command()]
+// #[derive(FromArgs)]
 struct AqArgs {
     /*
     To specify the flags for an argument, you can use #[arg(short = 'n')] and/or #[arg(long = "name")]
@@ -39,11 +38,13 @@ struct AqArgs {
     the flag is inferred from the field’s name.
     https://docs.rs/clap/latest/clap/_derive/_tutorial/chapter_2/index.html#options
      */
+    // #[argh(option, short='o')]
     /// Specify the output file
     #[arg(short, long, value_name = "OUTPUT_FILE")]
     output: Option<String>,
 
     /* the query expression will be omitted if the query file is specified */
+    // #[argh(option, short='q')]
     /// Specify the query file
     #[arg(short, long, value_name = "QUERY_FILE")]
     query: Option<String>,
@@ -52,9 +53,11 @@ struct AqArgs {
     a default value can be specified:
     https://docs.rs/clap/latest/clap/_derive/_tutorial/chapter_2/index.html#defaults
      */
+    // #[argh(positional)]
     /// The query expression
     query_expression: Option<String>,
 
+    // #[argh(positional)]
     /// Specify the input file(s)
     input_files: Vec<String>,
 }
@@ -96,6 +99,8 @@ fn main() {
     //   > }
     //   > EOF
     //
+    //   $ aq '.id'
+    //
     // - Read text from a specify file and apply the query, and then write the result to STDOUT.
     //
     //   $ aq '.orders[].id' sales.ason
@@ -112,11 +117,19 @@ fn main() {
     //
     //   $ echo '[11, 13, 17, 19]' | aq -q example.aql
 
+    // raw CLI parser
+    //
     // let mut args = std::env::args();
     // https://doc.rust-lang.org/cargo/reference/environment-variables.html
     // let title = format!("ASON Query {}", env!("CARGO_PKG_VERSION"));
-    // println!("{}", title);
+    // println!("{} {}", args[0], title);
     // process::exit(1);
+
+    // the crate [argh](https://github.com/google/argh) is smaller, but
+    // it removes all new-lines in the 'about', and it does not support
+    // two or more Option/Vec/default positional parameters.
+    //
+    // let aq_args: AqArgs = argh::from_env();
 
     let aq_args = AqArgs::parse();
 
@@ -129,12 +142,8 @@ fn main() {
     let mut texts = vec![];
 
     if !aq_args.input_files.is_empty() {
-        // if let Some(f) = aq_args.inputs {
-
-        println!("{:?}", aq_args.input_files);
-
+        // text from input file(s)
         for f in aq_args.input_files {
-            // text from input file
             match std::fs::read_to_string(&f) {
                 Ok(s) => {
                     texts.push(s);
@@ -149,11 +158,19 @@ fn main() {
     } else {
         // text from STDIN
         let mut i = std::io::stdin().lock();
-        if i.is_terminal() && aq_args.query_expression.is_none() {
-            eprintln!("Usage: aq [OPTIONS] [QUERY_EXPRESSION]");
-            eprintln!();
-            eprintln!("For more information, try '--help'.");
-            process::exit(1);
+
+        if i.is_terminal() {
+            match aq_args.query_expression {
+                None => {
+                    eprintln!("Usage: aq [OPTIONS] [QUERY_EXPRESSION]");
+                    eprintln!();
+                    eprintln!("For more information, try '--help'.");
+                    process::exit(1);
+                }
+                Some(_) => {
+                    println!("Enter ASON text below. Press Ctrl+D when finished.");
+                }
+            }
         }
 
         let mut buf = String::new();
